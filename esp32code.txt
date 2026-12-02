@@ -1,0 +1,166 @@
+
+#include <Arduino.h>
+
+
+#define LED_PIN 26
+#define BUZZER_PIN 25
+
+
+#define GSM_RX 16
+#define GSM_TX 17
+
+
+#define USB_BAUD 115200
+#define GSM_BAUD 9600
+
+const char PHONE_NUMBER[] = "+91XXXXXXXXXX";
+
+
+HardwareSerial gsmSerial(2);
+
+
+bool snakeDetected = false;
+bool alertSent = false;
+
+
+
+void sendSMS() {
+
+  Serial.println("Sending SMS...");
+
+  gsmSerial.println("AT");
+  delay(1000);
+
+  gsmSerial.println("AT+CMGF=1");
+  delay(1000);
+
+  gsmSerial.print("AT+CMGS=\"");
+  gsmSerial.print(PHONE_NUMBER);
+  gsmSerial.println("\"");
+
+  delay(1000);
+
+  gsmSerial.println(
+    "ALERT! Snake detected at the monitored location. Please check immediately."
+  );
+
+  gsmSerial.write(26);
+
+  delay(5000);
+
+  Serial.println("SMS command submitted.");
+}
+
+
+void makeCall() {
+
+  Serial.println("Making emergency call...");
+
+  gsmSerial.print("ATD");
+  gsmSerial.print(PHONE_NUMBER);
+  gsmSerial.println(";");
+
+  delay(20000);
+
+  gsmSerial.println("ATH");
+
+  Serial.println("Call ended.");
+}
+
+void snakeAlert() {
+
+  Serial.println("SNAKE DETECTED!");
+
+  // Activate LED
+  digitalWrite(LED_PIN, HIGH);
+
+  // Activate buzzer
+  digitalWrite(BUZZER_PIN, HIGH);
+
+  snakeDetected = true;
+
+  if (!alertSent) {
+
+    // Send SMS notification
+    sendSMS();
+
+    delay(2000);
+
+    // Make voice call
+    makeCall();
+
+    alertSent = true;
+  }
+}
+
+
+
+void safeMode() {
+
+  digitalWrite(LED_PIN, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
+
+  snakeDetected = false;
+  alertSent = false;
+
+  Serial.println("AREA SAFE");
+}
+
+void setup() {
+
+  // USB serial communication
+  Serial.begin(USB_BAUD);
+
+  // GSM serial communication
+  gsmSerial.begin(
+    GSM_BAUD,
+    SERIAL_8N1,
+    GSM_RX,
+    GSM_TX
+  );
+
+    pinMode(LED_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  // Initial state
+  digitalWrite(LED_PIN, LOW);
+  digitalWrite(BUZZER_PIN, LOW);
+
+  delay(2000);
+
+  Serial.println("==============================");
+  Serial.println("SNAKE DETECTION SYSTEM STARTED");
+  Serial.println("==============================");
+
+}
+
+
+void loop() {
+
+  if (Serial.available()) {
+
+    String command = Serial.readStringUntil('\n');
+
+    command.trim();
+    command.toUpperCase();
+
+    Serial.print("Received Command: ");
+    Serial.println(command);
+
+    if (command == "SNAKE_ALERT") {
+
+      if (!snakeDetected) {
+        snakeAlert();
+      }
+
+    }
+
+    else if (command == "SAFE") {
+
+      safeMode();
+
+    }
+
+  }
+
+}
